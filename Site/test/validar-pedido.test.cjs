@@ -24,7 +24,7 @@ const sanity = [
 // O nome enviado pelo navegador é ignorado: vale o nome cadastrado no Sanity.
 test('usa nome e preço do Sanity, não os do navegador', () => {
   const r = validarItens([{id: 'p1', name: 'Nome adulterado', price: 27, quantity: 2}], sanity);
-  assert.deepEqual(r.validos, [{id: 'p1', name: 'Shawarma de Carne', price: 27, quantity: 2, image: 'a.png'}]);
+  assert.deepEqual(r.validos, [{id: 'p1', name: 'Shawarma de Carne', price: 27, quantity: 2, image: 'a.png', adicionais: [], adicionaisTotal: 0}]);
   assert.equal(r.indisponiveis.length + r.alterados.length, 0);
 });
 
