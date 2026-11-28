@@ -19,15 +19,6 @@ const WHATSAPP = "5544998860173";
 const API_URL = "/api/pedidos";
 const CART_KEY = "delicias-gourmet-carrinho";
 
-// Adicionais permitidos e seus preços oficiais.
-const ADICIONAIS = {
-  "Catupiry": 5,
-  "Cheddar": 5,
-  "Cream cheese": 5,
-  "Calabresa": 5,
-  "Bacon": 5,
-};
-
 // Recupera o carrinho salvo no navegador.
 let cart = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
 
@@ -48,9 +39,9 @@ const money = (value) =>
 // Preço total dos adicionais de uma unidade.
 function totalAdicionais(item) {
   return (item.adicionais || []).reduce(
-    (sum, nome) => sum + (ADICIONAIS[nome] || 0),
+    (sum, adicional) => sum + (typeof adicional === "object" ? Math.round(adicional.valor * 100) : 0),
     0
-  );
+  ) / 100;
 }
 
 // Preço de uma unidade, incluindo os adicionais.
@@ -58,9 +49,15 @@ function precoUnitario(item) {
   return Number(item.price) + totalAdicionais(item);
 }
 
-// Identifica se o produto é um shawarma.
-function ehShawarma(item) {
-  return String(item.categoria || "").toLowerCase().includes("shawarma");
+// As opções vêm dos vínculos publicados no Sanity, por produto.
+function sincronizarAdicionais(item, disponiveis) {
+  const anteriores = JSON.stringify(item.adicionais);
+  item.adicionaisDisponiveis = disponiveis || [];
+  item.adicionais = (item.adicionais || []).map((selecionado) =>
+    item.adicionaisDisponiveis.find((a) => typeof selecionado === "string"
+      ? a.nome === selecionado : a.id === selecionado.id)
+  ).filter(Boolean);
+  return anteriores !== JSON.stringify(item.adicionais);
 }
 
 // Salva o carrinho no navegador.
@@ -111,23 +108,23 @@ function renderCart() {
 
   container.innerHTML = cart.map((item, index) => {
     const adicionais = item.adicionais || [];
-    const shawarma = ehShawarma(item);
+    const temAdicionais = (item.adicionaisDisponiveis || []).length > 0;
     const aberto = item.adicionaisAberto === true;
 
-    // Cria as opções de adicionais somente para shawarmas.
-    const opcoes = shawarma
-      ? Object.entries(ADICIONAIS).map(([nome, preco]) => `
+    // Mantém o painel de seleção com as opções deste produto.
+    const opcoes = temAdicionais
+      ? item.adicionaisDisponiveis.map(({id, nome, valor}) => `
           <label class="cart-addon-option">
             <input
               type="checkbox"
               class="cart-addon-checkbox"
               data-index="${index}"
-              value="${escapeCartText(nome)}"
-              ${adicionais.includes(nome) ? "checked" : ""}
+              value="${escapeCartText(id)}"
+              ${adicionais.some((a) => a.id === id) ? "checked" : ""}
             />
             <span class="cart-addon-circle"></span>
             <span class="cart-addon-name">${escapeCartText(nome)}</span>
-            <span class="cart-addon-price">+ ${money(preco)}</span>
+            <span class="cart-addon-price">+ ${money(valor)}</span>
           </label>
         `).join("")
       : "";
@@ -146,7 +143,7 @@ function renderCart() {
             ${money(item.price)} cada
           </div>
 
-          ${shawarma ? `
+          ${temAdicionais ? `
             <button
               type="button"
               class="cart-addons-toggle"
@@ -169,7 +166,7 @@ function renderCart() {
             ${adicionais.length ? `
               <div class="cart-selected-addons">
                 Adicionais escolhidos:
-                ${adicionais.map(escapeCartText).join(", ")}
+                ${adicionais.map((a) => escapeCartText(a.nome)).join(", ")}
                 (+ ${money(totalAdicionais(item))})
               </div>
             ` : ""}
@@ -231,9 +228,9 @@ function addToCart(card) {
   const categoria = grade?.previousElementSibling
     ?.querySelector("h2")?.textContent.trim() || "";
 
-  // Shawarmas são separados para permitir adicionais diferentes.
-  // Os outros produtos continuam sendo agrupados como antes.
-  const found = categoria.toLowerCase().includes("shawarma")
+  const adicionaisDisponiveis = JSON.parse(card.dataset.adicionais || "[]");
+  // Produtos com opções são separados para permitir seleções diferentes.
+  const found = adicionaisDisponiveis.length || categoria.toLowerCase().includes("shawarma")
     ? undefined
     : cart.find((item) =>
         id ? item.id === id : item.name === name
@@ -249,6 +246,7 @@ function addToCart(card) {
       image,
       categoria,
       quantity: 1,
+      adicionaisDisponiveis,
       adicionais: [],
       adicionaisAberto: false,
     });
@@ -312,17 +310,17 @@ document.addEventListener("change", (event) => {
   const index = Number(checkbox.dataset.index);
   const item = cart[index];
 
-  if (!item || !ehShawarma(item)) return;
-
-  const nome = checkbox.value;
+  if (!item) return;
+  const adicional = (item.adicionaisDisponiveis || []).find((a) => a.id === checkbox.value);
+  if (!adicional) return;
 
   if (checkbox.checked) {
-    if (!item.adicionais.includes(nome)) {
-      item.adicionais.push(nome);
+    if (!item.adicionais.some((a) => a.id === adicional.id)) {
+      item.adicionais.push(adicional);
     }
   } else {
     item.adicionais = item.adicionais.filter(
-      (adicional) => adicional !== nome
+      (a) => a.id !== adicional.id
     );
   }
 
@@ -435,8 +433,8 @@ $("checkout-button").addEventListener("click", async () => {
   )}`
 );
 
-      for (const nome of item.adicionais || []) {
-        lines.push(`   + ${nome}: ${money(ADICIONAIS[nome] || 0)} por unidade`);
+      for (const adicional of item.adicionais || []) {
+        lines.push(`   + ${adicional.nome}: ${money(adicional.valor)} por unidade`);
       }
     }
 
@@ -482,6 +480,7 @@ function atualizarCarrinhoComServidor({ indisponiveis = [], alterados = [] }) {
     for (const item of cart.filter((i) => i.id === novo.id)) {
       item.price = novo.price;
       item.name = novo.name;
+      if (novo.adicionaisDisponiveis) sincronizarAdicionais(item, novo.adicionaisDisponiveis);
     }
   }
 
@@ -533,18 +532,16 @@ function sincronizarCarrinho(produtos) {
       item.categoria = produto.categoria;
     }
 
-    // Remove adicionais caso o produto não seja mais um shawarma.
-    if (!ehShawarma(item)) {
-      item.adicionais = [];
+    if (sincronizarAdicionais(item, produto.adicionais)) {
+      alterados.push(`os adicionais de ${produto.nome} foram atualizados`);
     }
 
     return true;
   });
 
-  if (!removidos.length && !alterados.length) return;
-
   saveCart();
   renderCart();
+  if (!removidos.length && !alterados.length) return;
 
   mostrarAvisoCarrinho(
     `Atualizamos seu carrinho: ${[...removidos, ...alterados].join("; ")}.`
@@ -571,6 +568,7 @@ function atualizarPrecosDoCardapio(produtos) {
     }
 
     card.dataset.price = produto.preco;
+    card.dataset.adicionais = JSON.stringify(produto.adicionais || []);
     if (preco) preco.textContent = money(produto.preco);
 
     if (botao) {

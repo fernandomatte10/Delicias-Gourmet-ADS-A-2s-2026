@@ -26,14 +26,7 @@ const MAX_QUANTIDADE = 99;
 // Quantidade máxima de produtos diferentes em um pedido.
 const MAX_ITENS = 50;
 
-// Lista oficial de adicionais e seus preços por unidade.
-const ADICIONAIS = {
-  "Catupiry": 5,
-  "Cheddar": 5,
-  "Cream cheese": 5,
-  "Calabresa": 5,
-  "Bacon": 5,
-};
+const {projecaoAdicionais, adicionaisDisponiveis} = require("./adicionais");
 
 // Converte um número para o formato de moeda brasileiro.
 const dinheiro = (valor) =>
@@ -84,48 +77,30 @@ function validarItens(itens, produtos) {
       continue;
     }
 
-    // Confere se os adicionais foram enviados em uma lista.
-    const adicionais = item.adicionais ?? [];
-    if (!Array.isArray(adicionais)) {
-      return { erro: "Adicionais inválidos." };
+    const selecionados = item.adicionais ?? [];
+    if (!Array.isArray(selecionados) || selecionados.some((a) =>
+      typeof a !== "string" && (!a || typeof a.id !== "string"))) {
+      return {erro: "Adicionais inválidos."};
     }
-
-    // Não permite selecionar o mesmo adicional mais de uma vez.
-    if (new Set(adicionais).size !== adicionais.length) {
-      return { erro: "Não é permitido repetir um adicional no mesmo item." };
+    const disponiveis = adicionaisDisponiveis(produto.adicionais);
+    // Aceita nomes dos carrinhos antigos somente se vinculados ao produto atual.
+    const encontrados = selecionados.map((a) => disponiveis.find((oficial) =>
+      typeof a === "string" ? oficial.nome === a : oficial.id === a.id));
+    const ids = encontrados.filter(Boolean).map((a) => a.id);
+    if (new Set(ids).size !== ids.length) {
+      return {erro: "Não é permitido repetir um adicional no mesmo item."};
     }
-
-    // Confere se todos os adicionais existem na lista oficial.
-    if (
-      !adicionais.every((nome) =>
-        Object.prototype.hasOwnProperty.call(ADICIONAIS, nome)
-      )
-    ) {
-      return { erro: "Um dos adicionais selecionados é inválido." };
-    }
-
-    // Só permite adicionais em produtos cuja categoria seja shawarma.
-    if (
-      adicionais.length > 0 &&
-      !String(produto.categoria || "").toLowerCase().includes("shawarma")
-    ) {
-      return { erro: "Adicionais só podem ser escolhidos para shawarmas." };
-    }
-
-    // Avisa quando o preço do produto mudou no Sanity.
-    if (Number(item.price) !== produto.preco) {
+    const adicionais = encontrados.filter(Boolean);
+    const adicionaisMudaram = encontrados.some((a, i) => !a ||
+      typeof selecionados[i] === "string" || selecionados[i].valor !== a.valor ||
+      selecionados[i].nome !== a.nome);
+    if (Number(item.price) !== produto.preco || adicionaisMudaram) {
       alterados.push({
-        id: produto._id,
-        name: produto.nome,
-        price: produto.preco,
+        id: produto._id, name: produto.nome, price: produto.preco,
+        ...(adicionaisMudaram ? {adicionaisDisponiveis: disponiveis} : {}),
       });
     }
-
-    // Calcula o preço dos adicionais usando os valores oficiais.
-    const adicionaisTotal = adicionais.reduce(
-      (soma, nome) => soma + ADICIONAIS[nome],
-      0
-    );
+    const adicionaisTotal = adicionais.reduce((soma, a) => soma + Math.round(a.valor * 100), 0) / 100;
 
     // Guarda o item com os dados oficiais e os adicionais validados.
     validos.push({
@@ -150,7 +125,7 @@ function validarItens(itens, produtos) {
 function mensagemRevisao({ indisponiveis, alterados }) {
   const partes = [
     ...indisponiveis.map((item) => `${item.name} não está mais disponível`),
-    ...alterados.map((item) => `o preço de ${item.name} agora é ${dinheiro(item.price)}`),
+    ...alterados.map((item) => item.adicionaisDisponiveis ? `os adicionais de ${item.name} foram atualizados` : `o preço de ${item.name} agora é ${dinheiro(item.price)}`),
   ];
 
   return `Seu carrinho foi atualizado: ${partes.join("; ")}. Revise o carrinho e finalize novamente.`;
@@ -180,7 +155,7 @@ async function consultarProdutos(ids) {
   // Busca também a categoria para validar os adicionais.
   url.searchParams.set(
     "query",
-    '*[_type == "produto" && _id in $ids]{_id, nome, preco, disponivel, "imagem": imagem.asset->url, "categoria": categoria->nome}'
+    `*[_type == "produto" && _id in $ids]{_id, nome, preco, disponivel, "imagem": imagem.asset->url, "categoria": categoria->nome, ${projecaoAdicionais}}`
   );
 
   // Envia os ids como parâmetro da consulta.

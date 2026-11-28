@@ -28,6 +28,7 @@
         card.className = "card";
         card.dataset.id = produto._id;
         card.dataset.price = produto.preco;
+        card.dataset.adicionais = JSON.stringify(produto.adicionais || []);
         const img = document.createElement("img");
         img.src = produto.imagem || fallback;
         img.alt = produto.nome;

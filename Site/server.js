@@ -16,6 +16,7 @@
 //   http://localhost:3000
 // ============================================================
 
+const {projecaoAdicionais, adicionaisDisponiveis} = require("./adicionais");
 const express = require("express");
 const path = require("path");
 const fs = require("fs/promises");
@@ -58,7 +59,7 @@ app.get("/api/produtos", async (_req, res) => {
     url.searchParams.set("perspective", "published");
     // Uma consulta traz os produtos publicados e a ordem salva pelo painel.
     // A ordenação em arquivo separado mantém a regra fácil de estudar e testar.
-    url.searchParams.set("query", '{"produtos": *[_type == "produto" && disponivel == true] {_id, nome, descricao, preco, "imagem": imagem.asset->url, "categoria": categoria->nome, "categoriaId": categoria._ref}, "ordem": *[_id == "ordemCardapio"][0]{categorias, produtos}}');
+    url.searchParams.set("query", `{"produtos": *[_type == "produto" && disponivel == true] {_id, nome, descricao, preco, "imagem": imagem.asset->url, "categoria": categoria->nome, "categoriaId": categoria._ref, ${projecaoAdicionais}}, "ordem": *[_id == "ordemCardapio"][0]{categorias, produtos}}`);
     const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error(`Sanity respondeu com status ${response.status}`);
     const { result } = await response.json();
@@ -67,7 +68,7 @@ app.get("/api/produtos", async (_req, res) => {
       typeof produto._id === "string" && typeof produto.nome === "string" &&
       produto.nome.trim() && Number.isFinite(produto.preco) && produto.preco >= 0
     );
-    res.set("Cache-Control", "no-store").json(ordenarProdutos(produtos, result.ordem));
+    res.set("Cache-Control", "no-store").json(ordenarProdutos(produtos.map((produto) => ({...produto, adicionais: adicionaisDisponiveis(produto.adicionais)})), result.ordem));
   } catch (error) {
     console.error("Erro ao consultar produtos:", error.message);
     res.status(502).json({ error: "Não foi possível carregar o cardápio." });

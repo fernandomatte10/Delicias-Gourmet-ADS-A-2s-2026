@@ -51,6 +51,15 @@ export const produtoType = defineType({
       validation: (Rule) => Rule.required(),
     }),
 
+    defineField({
+      name: 'adicionais',
+      title: 'Adicionais disponíveis',
+      description: 'Selecione os adicionais permitidos neste produto. Sem seleção, não oferece adicionais.',
+      type: 'array',
+      of: [{type: 'reference', to: [{type: 'adicional'}]}],
+      validation: (Rule) => Rule.unique(),
+    }),
+
     // Define se o produto está disponível para venda
     defineField({
       name: 'disponivel',
