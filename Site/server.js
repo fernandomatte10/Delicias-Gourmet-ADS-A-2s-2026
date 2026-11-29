@@ -75,6 +75,59 @@ app.get("/api/produtos", async (_req, res) => {
   }
 });
 
+ // ------------------------------------------------------------
+ // GET /api/produtos-especiais
+ // ------------------------------------------------------------
+ // Consulta as imagens cadastradas no Sanity para exibição no carrossel.
+ app.get("/api/produtos-especiais", async (_req, res) => {
+   res.set("Cache-Control", "no-store");
+
+   try {
+     const projectId = process.env.SANITY_PROJECT_ID || "9bplldxn";
+     const dataset = process.env.SANITY_DATASET || "production";
+
+     const url = new URL(
+       `https://${projectId}.api.sanity.io/v2025-02-19/data/query/${dataset}`
+     );
+
+     url.searchParams.set("perspective", "published");
+
+     // Busca os documentos ativos que possuem uma imagem cadastrada.
+     url.searchParams.set(
+       "query",
+       '*[_type == "produtoEspecial" && defined(imagem.asset) && ativo != false] | order(_createdAt asc) {_id, titulo, "imagem": imagem.asset->url}'
+     );
+
+     const response = await fetch(url, {
+       signal: AbortSignal.timeout(10000)
+     });
+
+     if (!response.ok) {
+       throw new Error(`Sanity respondeu com status ${response.status}`);
+     }
+
+     const { result } = await response.json();
+
+     if (!Array.isArray(result)) {
+       throw new Error("Resposta inválida do Sanity");
+     }
+
+     // Mantém somente os documentos que possuem uma imagem válida.
+     const imagens = result.filter((item) =>
+       typeof item.imagem === "string" && item.imagem.trim()
+     );
+
+     res.json(imagens);
+
+   } catch (error) {
+     console.error("Erro ao consultar produtos especiais:", error.message);
+
+     res.status(502).json({
+       error: "Não foi possível carregar as imagens especiais."
+     });
+   }
+ });
+
 
 // Consulta pública apenas do status e dos horários da loja.
 app.get("/api/funcionamento", async (_req, res) => {

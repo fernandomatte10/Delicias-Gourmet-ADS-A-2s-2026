@@ -1,64 +1,194 @@
+
 const carrossel = document.querySelector(".carrossel-track");
+const container = document.querySelector("#produtos-especiais");
 const setaEsquerda = document.querySelector(".seta-esquerda");
 const setaDireita = document.querySelector(".seta-direita");
-
-const produtosEspeciais = Array.from(
-    document.querySelectorAll(".carrossel-track img")
-);
+const viewport = document.querySelector(".carrossel-viewport");
 
 const quantidadeVisivel = 3;
+const intervaloAtualizacao = 30000;
+
+let produtosEspeciais = [];
+let produtos = [];
 let posicaoAtual = 0;
 let temporizadorCentral = null;
+let temporizadorAuto = null;
+let movimentoEmAndamento = false;
+let assinaturaAtual = "";
 
 
-// CRIA OS CLONES
+// BUSCA AS IMAGENS NO SERVIDOR
 
-// Clona os primeiros produtos
-produtosEspeciais.slice(0, quantidadeVisivel).forEach(function (produto) {
-    const copia = produto.cloneNode(true);
-    carrossel.appendChild(copia);
-});
+async function carregarProdutosEspeciais() {
+    try {
+        const response = await fetch("/api/produtos-especiais", {
+            signal: AbortSignal.timeout(15000)
+        });
 
-// Clona os últimos produtos
-produtosEspeciais.slice(-quantidadeVisivel).forEach(function (produto) {
-    const copia = produto.cloneNode(true);
-    carrossel.insertBefore(copia, carrossel.firstChild);
-});
+        if (!response.ok) {
+            throw new Error("Falha ao consultar produtos especiais");
+        }
+
+        const imagens = await response.json();
+
+        if (!Array.isArray(imagens)) {
+            throw new Error("Resposta inválida");
+        }
+
+        // Identifica se houve alguma alteração nas imagens.
+        const assinatura = JSON.stringify(
+            imagens.map(item => ({
+                id: item._id,
+                imagem: item.imagem,
+                titulo: item.titulo
+            }))
+        );
+
+        // Não reconstrói o carrossel se nada mudou.
+        if (assinatura === assinaturaAtual) return;
+
+        assinaturaAtual = assinatura;
+
+        montarCarrossel(imagens);
+
+    } catch (error) {
+        console.error("Erro ao carregar produtos especiais:", error);
+    }
+}
 
 
-// Todos os produtos, incluindo os clones
-const produtos = carrossel.querySelectorAll("img");
+// MONTA O CARROSSEL
+
+function montarCarrossel(imagens) {
+
+    clearTimeout(temporizadorCentral);
+    clearInterval(temporizadorAuto);
+
+    movimentoEmAndamento = false;
+
+    produtosEspeciais = imagens.filter(item =>
+        typeof item.imagem === "string" && item.imagem.trim()
+    );
+
+    // Limpa as imagens anteriores.
+    carrossel.replaceChildren();
+
+    produtos = [];
+    posicaoAtual = 0;
+
+    // Não existem imagens: esconde toda a seção.
+    if (produtosEspeciais.length === 0) {
+        container.hidden = true;
+        return;
+    }
+
+    // Cria as imagens recebidas do servidor.
+    produtosEspeciais.forEach(function (produto) {
+        const imagem = document.createElement("img");
+
+        imagem.src = produto.imagem;
+        imagem.alt = produto.titulo || "Produto especial";
+        imagem.loading = "lazy";
+        imagem.decoding = "async";
+
+        carrossel.appendChild(imagem);
+    });
+
+    container.hidden = false;
+
+    // Poucas imagens: mostra sem movimentação.
+    if (produtosEspeciais.length < 4) {
+
+        setaEsquerda.hidden = true;
+        setaDireita.hidden = true;
+
+        carrossel.style.width = "100%";
+        carrossel.style.justifyContent = "center";
+        carrossel.style.flexWrap = "wrap";
+        carrossel.style.transform = "none";
+
+        carrossel.style.transition = "none";
+
+        produtos = Array.from(carrossel.querySelectorAll("img"));
+
+        return;
+    }
+
+    // Quatro ou mais imagens: prepara o carrossel infinito.
+    setaEsquerda.hidden = false;
+    setaDireita.hidden = false;
+
+    carrossel.style.width = "max-content";
+    carrossel.style.justifyContent = "";
+    carrossel.style.flexWrap = "";
+    carrossel.style.transform = "";
+    carrossel.style.transition = "";
+
+    prepararCarrosselInfinito();
+}
 
 
-// Começa mostrando os três produtos originais
-posicaoAtual = quantidadeVisivel;
+// PREPARA OS CLONES
+
+function prepararCarrosselInfinito() {
+
+    const imagensOriginais = Array.from(carrossel.querySelectorAll("img"));
+
+    // Clona as três primeiras imagens.
+    imagensOriginais.slice(0, quantidadeVisivel).forEach(function (imagem) {
+        carrossel.appendChild(imagem.cloneNode(true));
+    });
+
+    // Clona as três últimas imagens.
+    imagensOriginais.slice(-quantidadeVisivel).forEach(function (imagem) {
+        carrossel.insertBefore(
+            imagem.cloneNode(true),
+            carrossel.firstChild
+        );
+    });
+
+    produtos = Array.from(carrossel.querySelectorAll("img"));
+
+    // Começa nas primeiras imagens originais.
+    posicaoAtual = quantidadeVisivel;
+
+    atualizarCarrossel(false);
+    atualizarProdutoCentral();
+
+    // Passagem automática.
+    temporizadorAuto = setInterval(function () {
+        moverDireita();
+    }, 5000);
+}
 
 
 // MOVE O CARROSSEL
 
 function atualizarCarrossel(animacao = true) {
+
+    if (!produtos.length) return;
+
     const larguraProduto = produtos[0].offsetWidth;
 
     const estilo = window.getComputedStyle(carrossel);
-    const gap = parseFloat(estilo.gap);
+    const gap = parseFloat(estilo.gap) || 0;
 
     const deslocamento =
         posicaoAtual * (larguraProduto + gap);
 
-    if (animacao) {
-        carrossel.style.transition = "transform 0.5s ease";
-    } else {
-        carrossel.style.transition = "none";
-    }
+    carrossel.style.transition = animacao
+        ? "transform 0.5s ease"
+        : "none";
 
     carrossel.style.transform =
         `translateX(-${deslocamento}px)`;
 }
 
 
-// ATUALIZA QUAL É A IMAGEM CENTRAL
+// ATUALIZA A IMAGEM CENTRAL
 
 function atualizarProdutoCentral() {
+
     produtos.forEach(function (produto) {
         produto.classList.remove("produto-central");
     });
@@ -75,7 +205,10 @@ function atualizarProdutoCentral() {
 
 function moverDireita() {
 
-    // Remove o destaque antes de começar o movimento
+    if (produtosEspeciais.length < 4 || movimentoEmAndamento) return;
+
+    movimentoEmAndamento = true;
+
     produtos.forEach(function (produto) {
         produto.classList.remove("produto-central");
     });
@@ -86,27 +219,22 @@ function moverDireita() {
 
     clearTimeout(temporizadorCentral);
 
-    // O movimento dura 0.5s.
-    // Depois que chegar ao centro, aumenta a imagem.
     temporizadorCentral = setTimeout(function () {
 
         const quantidadeProdutos = produtosEspeciais.length;
 
-        // Chegou nos clones do começo
+        // Chegou aos clones do começo.
         if (posicaoAtual >= quantidadeProdutos + quantidadeVisivel) {
 
-            // Desliga temporariamente a animação das imagens
             produtos.forEach(function (produto) {
                 produto.style.transition = "none";
             });
 
-            // Volta para o equivalente original
             posicaoAtual = quantidadeVisivel;
 
             atualizarCarrossel(false);
             atualizarProdutoCentral();
 
-            // Reativa a animação das imagens
             requestAnimationFrame(function () {
                 requestAnimationFrame(function () {
                     produtos.forEach(function (produto) {
@@ -115,10 +243,11 @@ function moverDireita() {
                 });
             });
 
-            return;
+        } else {
+            atualizarProdutoCentral();
         }
 
-        atualizarProdutoCentral();
+        movimentoEmAndamento = false;
 
     }, 500);
 }
@@ -128,7 +257,10 @@ function moverDireita() {
 
 function moverEsquerda() {
 
-    // Remove o destaque antes de começar o movimento
+    if (produtosEspeciais.length < 4 || movimentoEmAndamento) return;
+
+    movimentoEmAndamento = true;
+
     produtos.forEach(function (produto) {
         produto.classList.remove("produto-central");
     });
@@ -143,7 +275,7 @@ function moverEsquerda() {
 
         const quantidadeProdutos = produtosEspeciais.length;
 
-        // Chegou nos clones do final
+        // Chegou aos clones do final.
         if (posicaoAtual < quantidadeVisivel) {
 
             produtos.forEach(function (produto) {
@@ -164,10 +296,11 @@ function moverEsquerda() {
                 });
             });
 
-            return;
+        } else {
+            atualizarProdutoCentral();
         }
 
-        atualizarProdutoCentral();
+        movimentoEmAndamento = false;
 
     }, 500);
 }
@@ -176,44 +309,37 @@ function moverEsquerda() {
 // BOTÕES
 
 setaDireita.addEventListener("click", moverDireita);
-
 setaEsquerda.addEventListener("click", moverEsquerda);
-
-
-// PASSAGEM AUTOMÁTICA
-
-setInterval(function () {
-    moverDireita();
-}, 5000);
 
 
 // REDIMENSIONAMENTO
 
 window.addEventListener("resize", function () {
+
+    if (produtosEspeciais.length < 4) return;
+
     clearTimeout(temporizadorCentral);
+
+    movimentoEmAndamento = false;
 
     atualizarCarrossel(false);
     atualizarProdutoCentral();
 });
 
 
-// ESTADO INICIAL
-
-atualizarCarrossel(false);
-atualizarProdutoCentral();
-
-
 // CLIQUE NAS IMAGENS
 
 carrossel.addEventListener("click", function (evento) {
+
     if (evento.target.tagName !== "IMG") return;
 
     const grupoDelicias = document.querySelector("#grupo-delicias");
 
     if (grupoDelicias) {
+
         const posicao =
             grupoDelicias.getBoundingClientRect().top +
-            window.scrollY -250;
+            window.scrollY - 250;
 
         window.scrollTo({
             top: posicao,
@@ -221,3 +347,15 @@ carrossel.addEventListener("click", function (evento) {
         });
     }
 });
+
+
+// CARREGAMENTO INICIAL
+
+carregarProdutosEspeciais();
+
+
+// VERIFICA ALTERAÇÕES NO SANITY A CADA 30 SEGUNDOS
+
+setInterval(function () {
+    carregarProdutosEspeciais();
+}, intervaloAtualizacao);

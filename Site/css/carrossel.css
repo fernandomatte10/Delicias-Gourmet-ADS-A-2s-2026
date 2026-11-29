@@ -89,6 +89,19 @@
     transform: rotate(180deg);
 }
 
+/* Esconde as setas quando o JavaScript define hidden */
+.carrossel-container .seta[hidden] {
+    display: none !important;
+}
+
+/* Centraliza o carrossel quando as setas estão escondidas */
+.carrossel-container:has(.seta[hidden]) {
+    grid-template-columns: 1fr;
+}
+
+.carrossel-container:has(.seta[hidden]) .carrossel-viewport {
+    justify-self: center;
+}
 
 /* Carrossel responsivo */
 @media screen and (max-width: 767px) {
