@@ -123,3 +123,24 @@
     font-size: 1.1rem;
   }
 }
+
+
+/* Cabeçalho reaparece ao rolar para cima */
+.header {
+  position: relative;
+  z-index: 1000;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.header.header--fixed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  box-shadow: 0 4px 18px rgba(43, 27, 24, 0.18);
+}
+
+.header.header--hidden {
+  transform: translateY(-105%);
+}

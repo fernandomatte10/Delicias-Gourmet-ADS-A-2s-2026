@@ -53,3 +53,45 @@
     max-width: 350px;
   }
 }
+
+/* Texto expansível no mobile */
+.sobre-extra {
+  display: block;
+}
+
+.sobre-ver-mais {
+  display: none;
+  margin-top: 4px;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--color-wine);
+  font-size: 0.95rem;
+  font-weight: 700;
+  border-bottom: 2px solid var(--color-gold);
+}
+
+.sobre-ver-mais span {
+  display: inline-block;
+  margin-left: 5px;
+  transition: transform 0.25s ease;
+}
+
+.sobre-ver-mais[aria-expanded="true"] span {
+  transform: rotate(180deg);
+}
+
+@media screen and (max-width: 768px) {
+  .sobre-extra {
+    display: none;
+  }
+
+  .sobre-extra.aberto {
+    display: block;
+  }
+
+  .sobre-ver-mais {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

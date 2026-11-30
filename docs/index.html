@@ -67,12 +67,14 @@
         </nav>
       </div>
 
-      <button class="cart-button" id="cart-button" type="button" aria-label="Abrir carrinho">
-        <span class="cart-icon">🛒</span>
-        <span>Carrinho</span>
-        <span class="cart-count" id="cart-count">0</span>
-      </button>
     </header>
+
+    <!-- O carrinho fica fora do header para permanecer fixo na viewport durante a rolagem. -->
+    <button class="cart-button" id="cart-button" type="button" aria-label="Abrir carrinho">
+      <span class="cart-icon">🛒</span>
+      <span>Carrinho</span>
+      <span class="cart-count" id="cart-count">0</span>
+    </button>
 
     <main>
       <section id="inicio">
@@ -219,18 +221,24 @@
             Rondon.
           </p>
 
-          <p>
-            Em 2019 tivemos que parar por um período devido a pandemia. 2020
-            fomos trabalhar no Mato Grosso, 2025 retomamos as atividades com o
-            food truck em um ponto fixo localizado no Biopark.
-          </p>
+          <div class="sobre-extra" id="sobre-extra">
+            <p>
+              Em 2019 tivemos que parar por um período devido a pandemia. Em 2020
+              fomos trabalhar no Mato Grosso e, em 2025, retomamos as atividades com o
+              food truck em um ponto fixo localizado no Biopark.
+            </p>
 
-          <p>
-            Atualmente, a Delícias Gourmet oferece uma grande variedade de
-            produtos preparados no local, incluindo shawarmas, crepes franceses,
-            churros, pastéis, cafés e diversas opções de doces, além de
-            novidades que são lançadas periodicamente para seus clientes.
-          </p>
+            <p>
+              Atualmente, a Delícias Gourmet oferece uma grande variedade de
+              produtos preparados no local, incluindo shawarmas, crepes franceses,
+              churros, pastéis, cafés e diversas opções de doces, além de
+              novidades que são lançadas periodicamente para seus clientes.
+            </p>
+          </div>
+
+          <button class="sobre-ver-mais" type="button" aria-expanded="false" aria-controls="sobre-extra">
+            Ver mais <span aria-hidden="true">⌄</span>
+          </button>
         </div>
 
         <div class="sobre-imagem">
@@ -287,6 +295,7 @@
     <script src="./js/carrinho.js" defer></script>
     <script src="./js/produtos.js" defer></script>
     <script src="./js/carrossel.js" defer></script>
+    <script src="./js/header.js" defer></script>
 
     <footer id="contato" class="footer">
       <div class="footer-content">
